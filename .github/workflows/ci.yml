@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   test-and-build:
@@ -40,3 +41,22 @@ jobs:
             --mount "type=bind,source=${{ github.workspace }}/tests,target=/app/tests,readonly" \
             azure-task-api:${{ github.sha }} \
             python -m pytest -v -p no:cacheprovider tests/
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io \
+            --username "${{ github.actor }}" \
+            --password-stdin
+
+      - name: Publish tested Docker image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ghcr.io/kabiyesiyin/azure-task-api
+        run: |
+          docker tag azure-task-api:${{ github.sha }} "$IMAGE:${{ github.sha }}"
+          docker tag azure-task-api:${{ github.sha }} "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
