@@ -33,7 +33,9 @@ jobs:
         run: python -m pytest -v
 
       - name: Build Docker image
-        run: docker build -t azure-task-api:${{ github.sha }} .
+        run: |
+          docker build --provenance=false \
+            -t azure-task-api:${{ github.sha }} .
 
       - name: Test inside Docker image
         run: |
