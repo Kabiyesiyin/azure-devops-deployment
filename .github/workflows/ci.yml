@@ -63,7 +63,6 @@ jobs:
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
   azure-deploy:
-      azure-deploy:
     name: Azure deployment
     needs: test-and-build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
