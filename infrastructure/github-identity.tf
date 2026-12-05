@@ -13,7 +13,7 @@ resource "azurerm_federated_identity_credential" "github_main" {
 
   issuer   = "https://token.actions.githubusercontent.com"
   audience = ["api://AzureADTokenExchange"]
-  subject  = "repo:Kabiyesiyin/azure-devops-deployment:ref:refs/heads/main"
+  subject  = "repo:Kabiyesiyin@105921333/azure-devops-deployment@1477554347:ref:refs/heads/main"
 }
 
 resource "azurerm_role_assignment" "github_deploy" {
