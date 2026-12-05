@@ -63,15 +63,25 @@ jobs:
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
   azure-deploy:
+      azure-deploy:
     name: Azure deployment
     needs: test-and-build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+
+    concurrency:
+      group: azure-task-dev-deployment
+      cancel-in-progress: false
 
     permissions:
       contents: read
       id-token: write
+
+    env:
+      RESOURCE_GROUP: rg-azure-task-dev
+      APP_NAME: ca-azure-task-dev
+      IMAGE: ghcr.io/kabiyesiyin/azure-task-api:${{ github.sha }}
 
     steps:
       - name: Sign in to Azure using OIDC
@@ -81,8 +91,55 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Verify Azure connection
+      - name: Install Container Apps CLI extension
+        run: az extension add --name containerapp --upgrade --yes
+
+      - name: Deploy tested image
         run: |
-          az account show \
-            --query "{Name:name, State:state}" \
-            --output table
+          az containerapp update \
+            --name "$APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --container-name api \
+            --image "$IMAGE" \
+            --revision-suffix "gh-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" \
+            --output none
+
+      - name: Wait for the new revision
+        run: |
+          EXPECTED="${APP_NAME}--gh-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+
+          for attempt in {1..30}; do
+            READY=$(az containerapp show \
+              --name "$APP_NAME" \
+              --resource-group "$RESOURCE_GROUP" \
+              --query properties.latestReadyRevisionName \
+              --output tsv)
+
+            if [ "$READY" = "$EXPECTED" ]; then
+              echo "New revision is ready: $READY"
+              exit 0
+            fi
+
+            echo "Waiting for $EXPECTED (attempt $attempt/30)"
+            sleep 10
+          done
+
+          echo "::error::The new revision did not become ready."
+          exit 1
+
+      - name: Check live API health
+        run: |
+          FQDN=$(az containerapp show \
+            --name "$APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn \
+            --output tsv)
+
+          curl --fail --silent --show-error \
+            --retry 5 --retry-delay 5 --retry-all-errors \
+            --connect-timeout 10 --max-time 60 \
+            "https://${FQDN}/health" \
+            --output health.json
+
+          python3 -c 'import json; assert json.load(open("health.json"))["status"] == "healthy"'
+          echo "Live API is healthy: https://${FQDN}"
