@@ -6,3 +6,9 @@ __pycache__/
 .terraform/
 *.tfstate
 *.tfstate.backup
+.env.*
+!.env.example
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
