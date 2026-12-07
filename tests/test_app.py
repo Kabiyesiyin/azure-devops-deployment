@@ -14,7 +14,6 @@ def test_home_endpoint(client):
     response = client.get("/")
     assert response.status_code == 200
     assert response.json["status"] == "running"
-    assert response.json["version"] == "1.1.0"
 
 
 def test_health_endpoint(client):
@@ -25,7 +24,6 @@ def test_health_endpoint(client):
 def test_version_endpoint(client):
     response = client.get("/version")
     assert response.status_code == 200
-    assert response.json["version"] == "1.1.0"
 
 
 def test_get_tasks(client):

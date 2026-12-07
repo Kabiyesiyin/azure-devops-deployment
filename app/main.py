@@ -13,7 +13,7 @@ def home():
     return jsonify({
         "application": "Azure Task Management API",
         "status": "running",
-        "version": "1.1.0"
+        "version": "1.0.0"
     })
 
 
@@ -24,7 +24,7 @@ def health():
 
 @app.route("/version", methods=["GET"])
 def version():
-    return jsonify({"version": "1.1.0"})
+    return jsonify({"version": "1.0.0"})
 
 
 @app.route("/tasks", methods=["GET"])
